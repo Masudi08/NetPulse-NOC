@@ -11,7 +11,7 @@ import httpx
 
 BASE_URL=os.getenv("NETPULSE_API_URL","http://localhost:8000")
 API_TOKEN=os.getenv("NETPULSE_COLLECTOR_TOKEN","dev-collector-token")
-OPERATOR_KEY=os.getenv("NETPULSE_OPERATOR_KEY","dev_operator_key")
+OPERATOR_KEY=os.getenv("NETPULSE_OPERATOR_KEY","dev-operator-key")
 NODE_ID="smoke-edge-01"
 
 def main()->int:
@@ -28,7 +28,7 @@ def main()->int:
             headers={"X-API-Key":OPERATOR_KEY},
             json={
                 "hostname":hostname,
-                "ip_address":"10.264.0.1",
+                "ip_address":"10.10.0.1",
                 "role":"core_router",
                 "assigned_node_id":NODE_ID,
             },

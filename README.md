@@ -80,8 +80,7 @@ FastAPI's interactive documentation is available at `/docs` and `/redoc` while t
 - Target registration with role, collector assignment, and optional per-target RTT and packet-loss thresholds.
 - Target drill-down with availability and latency summaries, RTT/jitter and packet-loss charts, probe filtering, and 15-minute through 24-hour windows.
 - WebSocket connection status and dashboard refresh on telemetry events, with periodic polling as a fallback.
-
-Alert listing and acknowledgement are available through the API but do not yet have a dashboard view.
+- Live incident feed with open-alert counts and in-dashboard acknowledgement.
 
 ### Edge collector
 
@@ -102,7 +101,7 @@ The target manifest endpoint and sync worker are implemented, but the worker is 
 
 ### Database
 
-Backend startup creates SQLAlchemy tables automatically. On PostgreSQL, startup also enables the TimescaleDB extension and attempts to create `probe_metrics` as a hypertable.
+Backend startup creates SQLAlchemy tables automatically. SQLite is the default local database; PostgreSQL/TimescaleDB is the deployment target. On PostgreSQL, startup also enables the TimescaleDB extension and attempts to create `probe_metrics` as a hypertable.
 
 The core tables are:
 
@@ -162,17 +161,17 @@ $env:NETPULSE_API_COLLECTOR_API_TOKEN="dev-collector-token"
 uvicorn netpulse_backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The default backend database URL is PostgreSQL:
+The default backend database URL is local SQLite:
 
 ```text
-postgresql+asyncpg://netpulse:netpulse_dev@localhost:5432/netpulse_noc
+sqlite+aiosqlite:///./netpulse_dev.db
 ```
 
 Backend settings use the `NETPULSE_API_` environment prefix:
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `NETPULSE_API_DATABASE_URL` | PostgreSQL URL above | SQLAlchemy async database URL |
+| `NETPULSE_API_DATABASE_URL` | SQLite URL above | SQLAlchemy async database URL |
 | `NETPULSE_API_COLLECTOR_API_TOKEN` | `dev-collector-token` | Bearer token for collectors |
 | `NETPULSE_API_OPERATOR_API_KEY` | `dev-operator-key` | `X-API-Key` required for target mutations and alert acknowledgement |
 | `NETPULSE_API_ENVIRONMENT` | `development` | Environment name reported by health endpoint |
@@ -215,6 +214,7 @@ Collector settings use the `NETPULSE_` environment prefix. Important variables i
 | `NETPULSE_POLL_INTERVAL_SECONDS` | `5.0` | Delay between probe cycles |
 | `NETPULSE_PROBE_TIMEOUT_SECONDS` | `2.0` | Probe timeout; must be lower than the poll interval |
 | `NETPULSE_MAX_CONCURRENT_PROBES` | `100` | Maximum concurrent probe executions |
+| `NETPULSE_TARGET_SYNC_INTERVAL_SECONDS` | `30.0` | Target-manifest polling interval for a sync worker |
 | `NETPULSE_SHIP_BATCH_SIZE` | `100` | Maximum samples delivered per batch |
 | `NETPULSE_DRAIN_INTERVAL_SECONDS` | `2.0` | Idle buffer-drain interval |
 | `NETPULSE_LOCAL_BUFFER_DIR` | `./data/buffer` | SQLite ring-buffer directory |
@@ -244,22 +244,50 @@ These frontend variables are bundled into browser code. Use development-only cre
 
 ## Docker
 
-The repository includes Dockerfiles and a Compose manifest for TimescaleDB, the backend, and an edge collector:
+The repository includes Dockerfiles and a Compose manifest for TimescaleDB, the backend, an edge collector, and the React dashboard:
 
 ```bash
 docker compose up --build
 ```
 
-Compose defines TimescaleDB, the backend API, and one edge collector. The backend image has a `/healthz` health check, and the collector buffer is persisted in a named volume. The dashboard is not included in Compose; run it with Vite as described above. Compose uses local development credentials and a shared collector token. Exposed ports are:
+Compose defines TimescaleDB, the backend API, one edge collector, and the dashboard. The backend image has a `/healthz` health check, and the collector buffer is persisted in a named volume. Open the dashboard at `http://localhost:3000`; Vite development mode remains available at `http://localhost:5173`. Compose uses local development credentials and a shared collector token. Exposed host ports are:
 
 | Service | Port |
 | --- | --- |
 | Backend API | `8000` |
-| TimescaleDB/PostgreSQL | `5432` |
+| React dashboard | `3000` |
+| TimescaleDB/PostgreSQL | `5433` |
 
 These Compose credentials and tokens are for local development only; configure
 strong values for `NETPULSE_API_OPERATOR_API_KEY`,
 `NETPULSE_API_COLLECTOR_API_TOKEN`, and database credentials before deployment.
+
+Stop the stack and remove its containers with:
+
+```bash
+docker compose down
+```
+
+Use `docker compose down -v` only when you intentionally want to delete the TimescaleDB and collector-buffer volumes.
+
+## End-to-end smoke test
+
+With the API running, register and ingest a synthetic sample, then print the dashboard summary:
+
+```bash
+python scripts/smoke_test.py
+```
+
+The script accepts environment overrides:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NETPULSE_API_URL` | `http://localhost:8000` | API base URL |
+| `NETPULSE_COLLECTOR_TOKEN` | `dev-collector-token` | Collector bearer token |
+| `NETPULSE_OPERATOR_KEY` | `dev-operator-key` | Operator `X-API-Key` value |
+
+For the default local or Compose backend, set `NETPULSE_OPERATOR_KEY=dev-operator-key`.
+The smoke-test script creates a uniquely named target, so repeated runs do not require cleanup.
 
 ## API examples
 
@@ -343,7 +371,6 @@ npm run lint
 
 ## Current limitations
 
-- The dashboard is an early operator interface; alert listing and acknowledgement are not exposed in its UI.
 - Read-only inventory, metrics, collector, and alert endpoints are unauthenticated.
 - Collector ingestion and target-manifest access use a shared bearer token rather than per-node credentials.
 - The collector daemon uses built-in sample targets; runtime target sync is available as a separate worker module but is not active in the daemon lifecycle.
