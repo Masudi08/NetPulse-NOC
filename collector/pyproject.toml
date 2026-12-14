@@ -1,0 +1,53 @@
+[build-system]
+requires=["setuptools>=69.0","wheel"]
+build_backend="setuptools.build_meta"
+
+[project]
+name="netpulse-collector"
+version="0.1.0"
+description="Asynchronous network telemetry and packet probe collector engine"
+readme="../README.md"
+requires-python=">=3.11"
+dependencies=[
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.2.0",
+    "structlog>=24.1.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev=[
+    "pytest>=8.1.0",
+    "pytest-asyncio>=0.23.6",
+    "mypy>=1.9.0",
+    "ruff>=0.3.5",
+]
+[tool.ruff]
+target-version="py311"
+line-length=100
+src=["src","tests"]
+
+[tool.ruff.lint]
+select=[
+    "E",#pycodestyle errors
+    "W",#pycodestyle warnings
+    "F",#pyflakes
+    "I",#isort
+    "B",#flake8-bugbear
+    "UP",#pyupgrade
+    "ASYNC",#flake8-async
+]
+
+[tool.mypy]
+python_version="3.11"
+strict=true
+warn_return_any=true
+warn_unused_configs=true
+disallow_untyped_defs=true
+packages=["netpulse_collector"]
+mypy_path="src"
+
+[tool.pytest.ini_options]
+testpaths=["tests"]
+asyncio_mode="auto"
+pythonpath=["src"]

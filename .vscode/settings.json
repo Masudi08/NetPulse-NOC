@@ -1,0 +1,11 @@
+{
+    "python.analysis.extraPaths": [
+        "./collector/src",
+        "./backend/src"
+    ],
+    "python.testing.pytestArgs": [
+        "collector/tests",
+        "backend/tests"
+    ],
+    "python.testing.pytestEnabled": true
+}

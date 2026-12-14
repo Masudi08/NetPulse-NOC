@@ -1,0 +1,29 @@
+#Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+#Environment and secrets
+.env
+*.local
+
+#Databases and logs
+*.db
+*.sqlite3
+*.log
+
+#Node / Frontend (Week three)
+node_modules/
+frontend/dist/
+
+#IDE
+.vscode/*
+!.vscode/settings.json
